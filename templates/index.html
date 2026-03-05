@@ -1,0 +1,353 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>重复文件查找器</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            background: #f5f7fa;
+            padding: 20px;
+        }
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+        h1 {
+            color: #2c3e50;
+            margin-bottom: 20px;
+            text-align: center;
+        }
+        .header {
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+            margin-bottom: 20px;
+        }
+        .stats {
+            display: flex;
+            gap: 30px;
+            margin-bottom: 15px;
+        }
+        .stat-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .stat-label {
+            color: #7f8c8d;
+        }
+        .stat-value {
+            font-size: 24px;
+            font-weight: bold;
+            color: #3498db;
+        }
+        .buttons {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+        button {
+            padding: 10px 20px;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: 500;
+            transition: all 0.2s;
+        }
+        .btn-primary {
+            background: #3498db;
+            color: white;
+        }
+        .btn-primary:hover {
+            background: #2980b9;
+        }
+        .btn-danger {
+            background: #e74c3c;
+            color: white;
+        }
+        .btn-danger:hover {
+            background: #c0392b;
+        }
+        .btn-success {
+            background: #27ae60;
+            color: white;
+        }
+        .btn-success:hover {
+            background: #219a52;
+        }
+        .duplicate-group {
+            background: white;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+            margin-bottom: 15px;
+            overflow: hidden;
+        }
+        .group-header {
+            background: #ecf0f1;
+            padding: 12px 15px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .group-title {
+            font-weight: 600;
+            color: #2c3e50;
+        }
+        .group-hash {
+            font-family: monospace;
+            font-size: 12px;
+            color: #7f8c8d;
+        }
+        .file-list {
+            padding: 10px;
+        }
+        .file-item {
+            display: flex;
+            align-items: center;
+            padding: 10px 15px;
+            border-radius: 6px;
+            margin-bottom: 8px;
+            background: #fafafa;
+            transition: background 0.2s;
+            cursor: pointer;
+        }
+        .file-item:hover {
+            background: #f0f0f0;
+        }
+        .file-item.keep {
+            background: #f8d7da;
+            border-left: 4px solid #e74c3c;
+        }
+        .checkbox-container {
+            margin-right: 12px;
+        }
+        .checkbox-container input {
+            width: 18px;
+            height: 18px;
+            cursor: pointer;
+        }
+        .file-info {
+            flex: 1;
+            min-width: 0;
+        }
+        .file-name {
+            font-weight: 500;
+            color: #2c3e50;
+            margin-bottom: 4px;
+            word-break: break-all;
+        }
+        .file-path {
+            font-size: 12px;
+            color: #7f8c8d;
+            word-break: break-all;
+        }
+        .file-size {
+            color: #95a5a6;
+            font-size: 14px;
+            margin-left: 15px;
+            white-space: nowrap;
+        }
+        .no-duplicates {
+            text-align: center;
+            padding: 60px 20px;
+            color: #7f8c8d;
+        }
+        .no-duplicates svg {
+            width: 80px;
+            height: 80px;
+            margin-bottom: 20px;
+            opacity: 0.5;
+        }
+        .delete-panel {
+            position: fixed;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: white;
+            padding: 15px 25px;
+            border-radius: 8px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            z-index: 1000;
+        }
+        .delete-panel.hidden {
+            display: none;
+        }
+        .toast {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            padding: 15px 25px;
+            border-radius: 6px;
+            color: white;
+            font-weight: 500;
+            z-index: 1001;
+            animation: slideIn 0.3s ease;
+        }
+        .toast.success {
+            background: #27ae60;
+        }
+        .toast.error {
+            background: #e74c3c;
+        }
+        @keyframes slideIn {
+            from {
+                transform: translateX(100%);
+                opacity: 0;
+            }
+            to {
+                transform: translateX(0);
+                opacity: 1;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🗂️ 重复文件查找器</h1>
+        
+        <div class="header">
+            <div class="stats">
+                <div class="stat-item">
+                    <span class="stat-label">媒体文件:</span>
+                    <span class="stat-value">{{ file_count }}</span>
+                </div>
+                <div class="stat-item">
+                    <span class="stat-label">已计算哈希:</span>
+                    <span class="stat-value">{{ hash_count }}</span>
+                </div>
+                <div class="stat-item">
+                    <span class="stat-label">重复组:</span>
+                    <span class="stat-value">{{ duplicates|length }}</span>
+                </div>
+            </div>
+            <div class="buttons">
+                <button class="btn-primary" onclick="location.href='/scan'">📁 扫描文件</button>
+                <button class="btn-primary" onclick="location.href='/compute'">🔐 计算哈希</button>
+                <button class="btn-primary" onclick="location.reload()">🔄 刷新</button>
+            </div>
+        </div>
+
+        {% if duplicates %}
+            {% for group in duplicates %}
+            <div class="duplicate-group" data-hash="{{ group.hash }}">
+                <div class="group-header">
+                    <span class="group-title">第 {{ loop.index }} 组 - {{ group.files|length }} 个文件</span>
+                    <span class="group-hash">{{ group.hash[:16] }}...</span>
+                </div>
+                <div class="file-list">
+                    {% for file in group.files %}
+                    <div class="file-item" data-path="{{ file.path }}" onclick="toggleItem(this)">
+                        <div class="checkbox-container">
+                            <input type="checkbox" class="keep-checkbox" data-path="{{ file.path }}">
+                        </div>
+                        <div class="file-info">
+                            <div class="file-name">{{ file.name }}</div>
+                            <div class="file-path">{{ file.path }}</div>
+                        </div>
+                        <div class="file-size">{{ (file.size / 1024 / 1024)|round(2) }} MB</div>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+            {% endfor %}
+        {% else %}
+            <div class="no-duplicates">
+                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                </svg>
+                <h3>没有找到重复文件</h3>
+                <p>请先扫描文件并计算哈希值</p>
+            </div>
+        {% endif %}
+    </div>
+
+    <div class="delete-panel hidden" id="deletePanel">
+        <span>已选择 <strong id="selectedCount">0</strong> 个文件将被删除</span>
+        <button class="btn-danger" onclick="performDelete()">🗑️ 删除选中的文件</button>
+    </div>
+
+    <script>
+        const deleteFiles = new Set();
+
+        function toggleItem(item) {
+            const checkbox = item.querySelector('.keep-checkbox');
+            checkbox.checked = !checkbox.checked;
+            const path = checkbox.dataset.path;
+            if (checkbox.checked) {
+                deleteFiles.add(path);
+                item.classList.add('keep');
+            } else {
+                deleteFiles.delete(path);
+                item.classList.remove('keep');
+            }
+            updateDeletePanel();
+        }
+
+        function updateDeletePanel() {
+            const panel = document.getElementById('deletePanel');
+            const count = document.getElementById('selectedCount');
+            count.textContent = deleteFiles.size;
+            
+            if (deleteFiles.size > 0) {
+                panel.classList.remove('hidden');
+            } else {
+                panel.classList.add('hidden');
+            }
+        }
+
+        async function performDelete() {
+            if (!confirm('确定要删除选中的文件吗？此操作不可恢复！')) {
+                return;
+            }
+
+            const filesToDelete = Array.from(deleteFiles);
+            
+            if (filesToDelete.length === 0) {
+                showToast('没有选择要删除的文件', 'error');
+                return;
+            }
+
+            try {
+                const response = await fetch('/delete', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({ files: filesToDelete })
+                });
+                
+                const result = await response.json();
+                
+                if (result.deleted.length > 0) {
+                    showToast(`成功删除 ${result.deleted.length} 个文件`, 'success');
+                    setTimeout(() => location.reload(), 1500);
+                } else {
+                    showToast('删除失败', 'error');
+                }
+            } catch (error) {
+                showToast('发生错误: ' + error.message, 'error');
+            }
+        }
+
+        function showToast(message, type) {
+            const toast = document.createElement('div');
+            toast.className = `toast ${type}`;
+            toast.textContent = message;
+            document.body.appendChild(toast);
+            setTimeout(() => toast.remove(), 3000);
+        }
+    </script>
+</body>
+</html>
